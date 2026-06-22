@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirFrame — Floating Interactive Photo System</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+ 
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --accent: #7c6ee0;
+    --accent2: #4fc3a1;
+    --accent3: #e06ea0;
+    --text: #f0eeff;
+    --text2: #8a86b0;
+    --border: rgba(124, 110, 224, 0.2);
+    --glow: rgba(124, 110, 224, 0.4);
+  }
+ 
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+ 
+  #app {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+ 
+  #header {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: linear-gradient(to bottom, rgba(10,10,15,0.95), transparent);
+  }
+ 
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+ 
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+ 
+  .logo-text {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 30%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+ 
+  .logo-sub {
+    font-size: 11px;
+    color: var(--text2);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+ 
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+ 
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+ 
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text2);
+  }
+ 
+  .status-dot.active { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .status-dot.warning { background: #f0c060; box-shadow: 0 0 6px #f0c060; }
+ 
+  #camera-container {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+ 
+  #video {
+    position: absolute;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+ 
+  #video.visible { opacity: 1; }
+ 
+  #canvas {
+    position: absolute;
+    width: 100%; height: 100%;
+    transform: scaleX(-1);
+  }
+ 
+  #overlay-canvas {
+    position: absolute;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+ 
+  #start-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    background: var(--bg);
+    z-index: 50;
+    transition: opacity 0.5s, visibility 0.5s;
+  }
+ 
+  #start-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+  }
+ 
+  .hero-title {
+    text-align: center;
+  }
+ 
+  .hero-title h1 {
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+    background: linear-gradient(135deg, #fff 20%, var(--accent) 60%, var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+ 
+  .hero-title p {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 400px;
+    line-height: 1.6;
+    margin: 0 auto;
+  }
+ 
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 560px;
+    width: 90%;
+  }
+ 
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+ 
+  .feature-icon { font-size: 24px; margin-bottom: 8px; }
+  .feature-label { font-size: 12px; color: var(--text2); font-weight: 500; }
+ 
+  #start-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 36px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 30px var(--glow);
+  }
+ 
+  #start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 50px var(--glow);
+  }
+ 
+  #start-btn:active { transform: translateY(0); }
+ 
+  #countdown {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 160px;
+    font-weight: 900;
+    color: rgba(255,255,255,0.9);
+    text-shadow: 0 0 60px var(--accent);
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    font-variant-numeric: tabular-nums;
+  }
+ 
+  #countdown.show { opacity: 1; }
+ 
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    z-index: 70;
+    pointer-events: none;
+    opacity: 0;
+  }
+ 
+  #gesture-hud {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 20px 24px;
+    background: linear-gradient(to top, rgba(10,10,15,0.95), transparent);
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+ 
+  .gesture-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 600px;
+  }
+ 
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+ 
+  .chip-icon { font-size: 13px; }
+ 
+  .hud-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+ 
+  #photo-count {
+    font-size: 13px;
+    color: var(--text2);
+  }
+ 
+  #capture-btn {
+    padding: 10px 20px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+ 
+  #capture-btn:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--glow);
+  }
+ 
+  #gesture-label {
+    position: absolute;
+    top: 80px; left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 20px;
+    background: rgba(124,110,224,0.85);
+    border-radius: 30px;
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    backdrop-filter: blur(4px);
+  }
+ 
+  #gesture-label.show { opacity: 1; }
+ 
+  .no-camera-msg {
+    text-align: center;
+    color: var(--text2);
+    font-size: 14px;
+    padding: 20px;
+    line-height: 1.6;
+    max-width: 400px;
+  }
+ 
+  .no-camera-msg strong { color: var(--text); display: block; font-size: 18px; margin-bottom: 8px; }
+ 
+  #permission-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,15,0.92);
+    z-index: 80;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+ 
+  #permission-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+ 
+  .permission-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    max-width: 360px;
+  }
+ 
+  .permission-box h3 { font-size: 20px; margin-bottom: 10px; }
+  .permission-box p { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 24px; }
+ 
+  .perm-btn {
+    padding: 12px 28px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 30px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+ 
+  .perm-btn:hover { transform: translateY(-1px); box-shadow: 0 0 20px var(--glow); }
+ 
+  @keyframes pulse-ring {
+    0% { transform: scale(1); opacity: 0.7; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+ 
+  .pulse-ring {
+    animation: pulse-ring 1.2s ease-out infinite;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+ 
+  <div id="start-screen">
+    <div class="hero-title">
+      <h1>AirFrame</h1>
+      <p>Capture photos in mid-air. Grab, move and resize them with your bare hands.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📸</div>
+        <div class="feature-label">Auto Capture</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">✋</div>
+        <div class="feature-label">Air Gestures</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🪄</div>
+        <div class="feature-label">Float & Move</div>
+      </div>
+    </div>
+    <button id="start-btn" onclick="startSystem()">
+      <span>🎥</span> Launch AirFrame
+    </button>
+  </div>
+ 
+  <div id="header">
+    <div class="logo">
+      <div class="logo-icon">🖼</div>
+      <div>
+        <div class="logo-text">AirFrame</div>
+        <div class="logo-sub">Floating Photo System</div>
+      </div>
+    </div>
+    <div class="status-bar">
+      <div class="status-pill">
+        <div class="status-dot" id="cam-dot"></div>
+        <span id="cam-status">Camera off</span>
+      </div>
+      <div class="status-pill">
+        <div class="status-dot" id="hand-dot"></div>
+        <span id="hand-status">Hand tracking</span>
+      </div>
+      <div class="status-pill">
+        <div class="status-dot" id="face-dot"></div>
+        <span id="face-status">Face tracking</span>
+      </div>
+    </div>
+  </div>
+ 
+  <div id="camera-container">
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+  </div>
+ 
+  <div id="countdown"></div>
+  <div id="flash"></div>
+  <div id="gesture-label" id="gesture-label"></div>
+ 
+  <div id="permission-overlay">
+    <div class="permission-box">
+      <div style="font-size:48px; margin-bottom:16px;">📷</div>
+      <h3>Camera Access Needed</h3>
+      <p>AirFrame needs your camera to capture floating photos and track your hand gestures.</p>
+      <button class="perm-btn" onclick="requestCamera()">Allow Camera</button>
+    </div>
+  </div>
+ 
+  <div id="gesture-hud">
+    <div class="gesture-chips">
+      <div class="chip"><span class="chip-icon">☝️</span> Point to select</div>
+      <div class="chip"><span class="chip-icon">✊</span> Fist to grab</div>
+      <div class="chip"><span class="chip-icon">🤏</span> Pinch to resize</div>
+      <div class="chip"><span class="chip-icon">👋</span> Open palm release</div>
+      <div class="chip"><span class="chip-icon">👈</span> Swipe photos</div>
+    </div>
+    <div class="hud-right">
+      <div id="photo-count">0 photos</div>
+      <button id="capture-btn" onclick="manualCapture()">📸 Capture now</button>
+    </div>
+  </div>
+ 
+</div>
+ 
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+ 
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const ctx = canvas.getContext('2d');
+const octx = overlayCanvas.getContext('2d');
+ 
+let stream = null;
+let hands = null;
+let faceDetection = null;
+let cameraUtil = null;
+let isRunning = false;
+ 
+let photos = [];
+let headPos = null;
+let handLandmarks = [];
+let handGestures = [];
+let gesture = 'none';
+let activePhotoIdx = -1;
+let activeHandIndex = -1;
+let grabOffset = { x: 0, y: 0 };
+let pinchStartDist = 0;
+let pinchStartSize = 0;
+let lastGestureTime = 0;
+let gestureLabel = '';
+let gestureTimeout = null;
+ 
+let countdownActive = false;
+let swipeStartX = null;
+let swipeStartTime = null;
+ 
+const INTERACTION_DIST = 80;
+ 
+function resizeCanvases() {
+  const w = window.innerWidth, h = window.innerHeight;
+  canvas.width = w; canvas.height = h;
+  overlayCanvas.width = w; overlayCanvas.height = h;
+}
+ 
+window.addEventListener('resize', resizeCanvases);
+resizeCanvases();
+ 
+function startSystem() {
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('permission-overlay').classList.add('show');
+}
+ 
+async function requestCamera() {
+  document.getElementById('permission-overlay').classList.remove('show');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+      audio: false
+    });
+    video.srcObject = stream;
+    video.classList.add('visible');
+    updateStatus('cam', true, 'Camera live');
+    initMediaPipe();
+  } catch (e) {
+    console.error('Camera error', e);
+    updateStatus('cam', false, 'Camera denied');
+    document.getElementById('permission-overlay').classList.add('show');
+  }
+}
+ 
+function updateStatus(type, active, label) {
+  const dot = document.getElementById(type + '-dot');
+  const status = document.getElementById(type + '-status');
+  if (active) dot.classList.add('active'); else dot.classList.remove('active');
+  status.textContent = label;
+}
+ 
+function initMediaPipe() {
+  hands = new Hands({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+  });
+  hands.setOptions({
+    maxNumHands: 2,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.5
+  });
+  hands.onResults(onHandResults);
+ 
+  faceDetection = new FaceDetection({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+  });
+  faceDetection.setOptions({
+    model: 'short',
+    minDetectionConfidence: 0.6
+  });
+  faceDetection.onResults(onFaceResults);
+ 
+  cameraUtil = new Camera(video, {
+    onFrame: async () => {
+      if (!isRunning) return;
+      await hands.send({ image: video });
+      await faceDetection.send({ image: video });
+      render();
+    },
+    width: 1280,
+    height: 720
+  });
+ 
+  isRunning = true;
+  cameraUtil.start();
+  updateStatus('hand', true, 'Tracking active');
+  updateStatus('face', true, 'Tracking active');
+}
+ 
+function onFaceResults(results) {
+  if (results.detections && results.detections.length > 0) {
+    const d = results.detections[0];
+    const bb = d.boundingBox;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const cx = (1 - (bb.xCenter)) * vw;
+    const cy = bb.yCenter * vh;
+    const hw = bb.width * vw;
+    const hh = bb.height * vh;
+ 
+    headPos = {
+      x: cx, y: cy,
+      w: hw, h: hh,
+      top: cy - hh * 0.5,
+      floatY: cy - hh * 1.1
+    };
+ 
+    updateStatus('face', true, 'Face detected');
+  } else {
+    headPos = null;
+    updateStatus('face', false, 'No face');
+  }
+}
+ 
+function onHandResults(results) {
+  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    handLandmarks = results.multiHandLandmarks.map(lms => lms.map(lm => ({
+      x: (1 - lm.x) * vw,
+      y: lm.y * vh,
+      z: lm.z
+    })));
+    updateStatus('hand', true, `${handLandmarks.length} hand${handLandmarks.length > 1 ? 's' : ''} found`);
+    detectGesture();
+    handleInteraction();
+  } else {
+    handLandmarks = [];
+    handGestures = [];
+    gesture = 'none';
+    activePhotoIdx = -1;
+    activeHandIndex = -1;
+    updateStatus('hand', true, 'No hand');
+  }
+}
+ 
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+ 
+function getHandPointer(lm, handGesture) {
+  const thumb = lm[4];
+  const index = lm[8];
+  const middle = lm[12];
+  const pinchIndex = dist(thumb, index) < 60;
+  const pinchMiddle = dist(thumb, middle) < 60;
+  if (handGesture === 'pinch') {
+    if (pinchIndex) return { pointer: { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 }, thumb, index, wrist: lm[0] };
+    if (pinchMiddle) return { pointer: { x: (thumb.x + middle.x) / 2, y: (thumb.y + middle.y) / 2 }, thumb, index, wrist: lm[0] };
+  }
+  if (handGesture === 'fist') {
+    return { pointer: { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 }, thumb, index, wrist: lm[0] };
+  }
+  return { pointer: index, thumb, index, wrist: lm[0] };
+}
+
+function getClosestFingerTip(lm, point) {
+  const tips = [lm[4], lm[8], lm[12], lm[16], lm[20]];
+  return tips.reduce((closest, tip) => dist(tip, point) < dist(closest, point) ? tip : closest, tips[0]);
+}
+ 
+function detectGesture() {
+  if (!handLandmarks || handLandmarks.length === 0) { gesture = 'none'; handGestures = []; return; }
+  handGestures = handLandmarks.map(lm => {
+    const thumb = lm[4];
+    const index = lm[8];
+    const middle = lm[12];
+    const ring = lm[16];
+    const pinky = lm[20];
+    const indexUp = index.y < lm[6].y;
+    const middleUp = middle.y < lm[10].y;
+    const ringUp = ring.y < lm[14].y;
+    const pinkyUp = pinky.y < lm[18].y;
+    const pinchIndex = dist(thumb, index) < 50;
+    const pinchMiddle = dist(thumb, middle) < 50;
+    const allUp = indexUp && middleUp && ringUp && pinkyUp;
+    const allDown = !indexUp && !middleUp && !ringUp && !pinkyUp;
+    const onlyIndex = indexUp && !middleUp && !ringUp && !pinkyUp;
+    if (pinchIndex || pinchMiddle) return 'pinch';
+    if (allDown) return 'fist';
+    if (allUp) return 'open';
+    if (onlyIndex) return 'point';
+    return 'none';
+  });
+  gesture = handGestures[activeHandIndex >= 0 ? activeHandIndex : 0] || handGestures[0] || 'none';
+}
+ 
+function handleInteraction() {
+  if (!handLandmarks || handLandmarks.length === 0 || photos.length === 0) return;
+  const handPointers = handLandmarks.map((lm, handIndex) => {
+    const handGesture = handGestures[handIndex] || 'none';
+    const pointerData = getHandPointer(lm, handGesture);
+    return { handIndex, pointer: pointerData.pointer, thumb: pointerData.thumb, index: pointerData.index, gesture: handGesture, wrist: pointerData.wrist };
+  });
+ 
+  if (activePhotoIdx < 0) {
+    handPointers.forEach(({ handIndex, pointer, gesture: handGesture, thumb, index }) => {
+      for (let i = photos.length - 1; i >= 0; i--) {
+        const p = photos[i];
+        const center = { x: p.x + p.w / 2, y: p.y + p.h / 2 };
+        const selectionPoint = getClosestFingerTip(handLandmarks[handIndex], center);
+        const d = dist(selectionPoint, center);
+        if (d < INTERACTION_DIST + p.w / 2) {
+          p.highlighted = true;
+          if (handGesture === 'fist' || handGesture === 'pinch') {
+            activePhotoIdx = i;
+            activeHandIndex = handIndex;
+            if (handGesture === 'pinch') {
+              pinchStartDist = dist(pointer, handPointers[handIndex].thumb);
+              pinchStartSize = p.w;
+            } else {
+              grabOffset.x = pointer.x - p.x;
+              grabOffset.y = pointer.y - p.y;
+            }
+            gesture = handGesture;
+            showGesture(handGesture === 'pinch' ? 'Pinch to resize 🤏' : 'Grabbed! 👊');
+            break;
+          }
+        } else {
+          p.highlighted = false;
+        }
+      }
+    });
+  } else {
+    const p = photos[activePhotoIdx];
+    const activeHand = handPointers.find(h => h.handIndex === activeHandIndex) || handPointers[0];
+    const pointer = activeHand.pointer;
+    const handGesture = activeHand.gesture;
+    if (handGesture === 'open') {
+      showGesture('Released 👋');
+      activePhotoIdx = -1;
+      activeHandIndex = -1;
+      p.highlighted = false;
+    } else if (handGesture === 'fist') {
+      p.x = pointer.x - grabOffset.x;
+      p.y = pointer.y - grabOffset.y;
+      p.vx = 0;
+      p.vy = 0;
+    } else if (handGesture === 'pinch') {
+      const currentDist = dist(pointer, activeHand.thumb);
+      const scale = currentDist / Math.max(pinchStartDist, 1);
+      p.w = Math.max(80, Math.min(400, pinchStartSize * scale));
+      p.h = p.w * 0.75;
+      p.x = pointer.x - p.w / 2;
+      p.y = pointer.y - p.h / 2;
+    } else if (handGesture === 'none') {
+      activePhotoIdx = -1;
+      activeHandIndex = -1;
+    }
+  }
+ 
+  const primaryWrist = handPointers[activeHandIndex] ? handPointers[activeHandIndex].wrist : handPointers[0].wrist;
+  detectSwipe(primaryWrist);
+}
+ 
+let lastWristX = null;
+function detectSwipe(wrist) {
+  if (lastWristX === null) { lastWristX = wrist.x; return; }
+  const dx = wrist.x - lastWristX;
+  if (Math.abs(dx) > 30 && photos.length > 1) {
+    if (dx > 0) {
+      showGesture('Next photo →');
+      cyclePhotos(1);
+    } else {
+      showGesture('← Previous photo');
+      cyclePhotos(-1);
+    }
+  }
+  lastWristX = wrist.x;
+}
+ 
+function cyclePhotos(dir) {
+  if (photos.length < 2) return;
+  const now = Date.now();
+  if (now - lastGestureTime < 800) return;
+  lastGestureTime = now;
+  photos.forEach((p, i) => {
+    p.x += dir * 60;
+    p.vx = dir * 3;
+  });
+}
+ 
+function showGesture(label) {
+  const el = document.getElementById('gesture-label');
+  el.textContent = label;
+  el.classList.add('show');
+  clearTimeout(gestureTimeout);
+  gestureTimeout = setTimeout(() => el.classList.remove('show'), 1500);
+}
+ 
+function startCountdown() {
+  if (countdownActive) return;
+  countdownActive = true;
+  const el = document.getElementById('countdown');
+  let n = 3;
+  el.textContent = n;
+  el.classList.add('show');
+  const iv = setInterval(() => {
+    n--;
+    if (n <= 0) {
+      el.classList.remove('show');
+      clearInterval(iv);
+      capturePhoto();
+      countdownActive = false;
+    } else {
+      el.textContent = n;
+    }
+  }, 1000);
+}
+ 
+function capturePhoto() {
+  const flash = document.getElementById('flash');
+  flash.style.transition = 'none';
+  flash.style.opacity = '1';
+  setTimeout(() => {
+    flash.style.transition = 'opacity 0.4s';
+    flash.style.opacity = '0';
+  }, 80);
+ 
+  const snap = document.createElement('canvas');
+  snap.width = video.videoWidth || 1280;
+  snap.height = video.videoHeight || 720;
+  const sc = snap.getContext('2d');
+  sc.translate(snap.width, 0);
+  sc.scale(-1, 1);
+  sc.drawImage(video, 0, 0);
+ 
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(200, vw * 0.22);
+  const h = w * 0.75;
+  const startX = headPos ? headPos.x - w / 2 : vw / 2 - w / 2;
+  const startY = headPos ? headPos.floatY - h : vh * 0.1;
+ 
+  const photo = {
+    img: snap,
+    x: startX,
+    y: startY,
+    w, h,
+    vx: (Math.random() - 0.5) * 2,
+    vy: -2,
+    angle: (Math.random() - 0.5) * 0.2,
+    highlighted: false,
+    born: Date.now()
+  };
+ 
+  photos.push(photo);
+ 
+  document.getElementById('photo-count').textContent = photos.length + ' photo' + (photos.length !== 1 ? 's' : '');
+  showGesture('Photo captured! 📸');
+}
+ 
+function manualCapture() {
+  if (!isRunning) return;
+  startCountdown();
+}
+ 
+function render() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  octx.clearRect(0, 0, vw, vh);
+ 
+  updatePhysics(vw, vh);
+  drawPhotos(vw, vh);
+  drawHandSkeleton();
+  drawFaceIndicator();
+  drawGestureCursor();
+}
+ 
+function updatePhysics(vw, vh) {
+  for (let i = 0; i < photos.length; i++) {
+    if (i === activePhotoIdx) continue;
+    const p = photos[i];
+    p.vy += 0.05;
+    p.vx *= 0.98;
+    p.vy *= 0.98;
+    p.x += p.vx;
+    p.y += p.vy;
+ 
+    if (headPos && Date.now() - p.born < 3000) {
+      const tx = headPos.x - p.w / 2;
+      const ty = headPos.floatY - p.h;
+      p.x += (tx - p.x) * 0.04;
+      p.y += (ty - p.y) * 0.04;
+    }
+ 
+    if (p.y + p.h > vh - 80) { p.y = vh - 80 - p.h; p.vy *= -0.4; }
+    if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); }
+    if (p.x + p.w > vw) { p.x = vw - p.w; p.vx = -Math.abs(p.vx); }
+    if (p.y < 60) { p.y = 60; p.vy = Math.abs(p.vy) * 0.3; }
+  }
+}
+ 
+function drawPhotos(vw, vh) {
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    octx.save();
+    octx.translate(p.x + p.w / 2, p.y + p.h / 2);
+    octx.rotate(p.angle);
+ 
+    const shadow = p.highlighted ? 40 : 20;
+    const shadowColor = p.highlighted ? 'rgba(124,110,224,0.8)' : 'rgba(0,0,0,0.5)';
+    octx.shadowColor = shadowColor;
+    octx.shadowBlur = shadow;
+ 
+    octx.fillStyle = '#fff';
+    octx.beginPath();
+    roundRect(octx, -p.w / 2 - 6, -p.h / 2 - 6, p.w + 12, p.h + 22, 6);
+    octx.fill();
+    octx.shadowBlur = 0;
+ 
+    octx.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h);
+ 
+    if (p.highlighted) {
+      octx.strokeStyle = 'rgba(124,110,224,0.9)';
+      octx.lineWidth = 3;
+      octx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    }
+ 
+    octx.restore();
+  }
+}
+ 
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+ 
+function drawHandSkeleton() {
+  if (!handLandmarks || handLandmarks.length === 0) return;
+ 
+  const connections = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [0,9],[9,10],[10,11],[11,12],
+    [0,13],[13,14],[14,15],[15,16],
+    [0,17],[17,18],[18,19],[19,20],
+    [5,9],[9,13],[13,17]
+  ];
+  const colors = ['rgba(124,110,224,0.5)', 'rgba(79,195,161,0.5)'];
+  const fillColors = ['rgba(124,110,224,0.7)', 'rgba(79,195,161,0.7)'];
+ 
+  handLandmarks.forEach((lm, handIndex) => {
+    octx.strokeStyle = colors[handIndex % colors.length];
+    octx.lineWidth = 1.5;
+    for (const [a, b] of connections) {
+      octx.beginPath();
+      octx.moveTo(lm[a].x, lm[a].y);
+      octx.lineTo(lm[b].x, lm[b].y);
+      octx.stroke();
+    }
+    for (let i = 0; i < lm.length; i++) {
+      octx.beginPath();
+      octx.arc(lm[i].x, lm[i].y, i === 8 ? 6 : 3, 0, Math.PI * 2);
+      octx.fillStyle = i === 8 ? colors[handIndex % colors.length] : fillColors[handIndex % fillColors.length];
+      octx.fill();
+    }
+  });
+}
+ 
+function drawFaceIndicator() {
+  if (!headPos) return;
+ 
+  const cx = headPos.x;
+  const fy = headPos.floatY - 20;
+ 
+  if (photos.length === 0) {
+    octx.strokeStyle = 'rgba(124,110,224,0.4)';
+    octx.lineWidth = 1;
+    octx.setLineDash([4, 4]);
+    octx.beginPath();
+    octx.moveTo(cx, headPos.top);
+    octx.lineTo(cx, fy);
+    octx.stroke();
+    octx.setLineDash([]);
+ 
+    octx.fillStyle = 'rgba(124,110,224,0.15)';
+    octx.strokeStyle = 'rgba(124,110,224,0.5)';
+    octx.lineWidth = 1.5;
+    octx.beginPath();
+    octx.roundRect(cx - 50, fy - 30, 100, 28, 6);
+    octx.fill();
+    octx.stroke();
+ 
+    octx.fillStyle = 'rgba(255,255,255,0.7)';
+    octx.font = '11px Inter, system-ui, sans-serif';
+    octx.textAlign = 'center';
+    octx.fillText('Face detected — press capture', cx, fy - 12);
+  }
+}
+ 
+function drawGestureCursor() {
+  if (!handLandmarks || handLandmarks.length === 0) return;
+ 
+  handLandmarks.forEach((lm, handIndex) => {
+    const colorMap = ['rgba(124,110,224,0.9)', 'rgba(79,195,161,0.9)'];
+    const baseColor = colorMap[handIndex % colorMap.length];
+    const pointer = lm[8];
+    let size = 10;
+    if (handGestures[handIndex] === 'fist') size = 14;
+    else if (handGestures[handIndex] === 'pinch') size = 12;
+    else if (handGestures[handIndex] === 'open') size = 16;
+ 
+    octx.beginPath();
+    octx.arc(pointer.x, pointer.y, size, 0, Math.PI * 2);
+    octx.strokeStyle = baseColor;
+    octx.lineWidth = 2;
+    octx.stroke();
+ 
+    octx.beginPath();
+    octx.arc(pointer.x, pointer.y, size + 6, 0, Math.PI * 2);
+    octx.strokeStyle = baseColor.replace('0.9', '0.2');
+    octx.lineWidth = 1;
+    octx.stroke();
+  });
+}
+</script>
+</body>
+</html>
